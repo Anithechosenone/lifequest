@@ -272,6 +272,37 @@ async function finishZynvoraLogin(user) {
   // Save the restored state locally and sync it to this player's cloud row.
   save();
 }
+  
+async function loginZynvora() {
+  const email = document.getElementById('signupContact').value.trim().toLowerCase();
+  const password = document.getElementById('signupPassword').value;
+
+  if (!email || !password) {
+    return toast('Enter your email and password to log in.');
+  }
+
+  const db = window.zynvoraSupabase;
+
+  if (!db) {
+    return toast('Connection unavailable. Please refresh and try again.');
+  }
+
+  try {
+    const { data, error } = await db.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    await finishZynvoraLogin(data.user);
+    toast('Welcome back to Zynvora!');
+  } catch (error) {
+    console.error('Zynvora login error:', error);
+    toast(error.message || 'Login failed. Check your email and password.');
+  }
+}
+
 
 
 
