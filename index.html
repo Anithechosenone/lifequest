@@ -88,7 +88,44 @@ function contributeTreasury(){let g=state.guilds.find(x=>x.id===state.guildId),n
 function buyGuildUpgrade(id){let costs={banner:100,hall:250},cost=costs[id];if(!cost||state.treasury.gold<cost||state.treasury.upgrades.includes(id))return;state.treasury.gold-=cost;state.treasury.upgrades.push(id);save();toast('Guild upgrade unlocked!')}
 function claimSeasonReward(n){if((state.season.points||0)<n||state.season.claimed.includes(n))return;state.season.claimed.push(n);state.inventory.push('season_'+n);save();toast('Seasonal reward claimed!')}
 function load(){try{state=JSON.parse(localStorage.getItem(KEY))||starter()}catch(e){state=starter()}state.gold=Number.isFinite(state.gold)?state.gold:0;state.journal=state.journal||[];state.inventory=state.inventory||[];state.lastCampfireCheckin=state.lastCampfireCheckin||'';state.campfireStreak=state.campfireStreak||0;state.messages=state.messages||[];state.storeOrders=state.storeOrders||[];state.crafted=state.crafted||[];state.bounties=state.bounties||{};state.commendations=state.commendations||{};state.treasury=state.treasury||{gold:0,contributions:0,upgrades:[]};state.season=state.season||{points:0,claimed:[]};state.blocked=state.blocked||[];state.reports=state.reports||[];state.partyQuests=state.partyQuests||[];state.realm=state.realm||{heroClass:'Vanguard',skillPoints:0,skills:{},streak:0,lastDaily:'',dailyClaimed:'',unlocked:[]};state.realm.skills=state.realm.skills||{};state.realm.unlocked=state.realm.unlocked||[];state.realm.pinnedTrophies=state.realm.pinnedTrophies||[];state.banned=state.banned||[];state.decay=state.decay||{enabled:false,lastActiveAt:Date.now()};if(state.profile&&!state.profile.avatar)state.profile.avatar='🛡️';if(state.profile&&!state.decay.lastActiveAt)state.decay.lastActiveAt=Date.now();if(state.profile&&(!state.profile.friendCode||state.profile.friendCode.length>18||state.profile.friendCode.includes('{'))){state.profile.friendCode=uniqueFriendCode();localStorage.setItem(KEY,JSON.stringify(state))}let decayNotice='';if(state.profile){let now=Date.now(),last=state.decay.lastActiveAt||now,periods=state.decay.enabled?Math.floor((now-last)/(7*86400000)):0;if(periods>0){let before=state.xp;for(let i=0;i<periods;i++)state.xp=Math.max(0,Math.floor(state.xp*.9));state.level=Math.floor(state.xp/100)+1;decayNotice='Inactivity penalty applied: '+(before-state.xp)+' XP lost after '+(periods*7)+' days away.'}state.decay.lastActiveAt=now;localStorage.setItem(KEY,JSON.stringify(state))}if(!state.profile){document.getElementById('onboarding').classList.remove('hidden');document.getElementById('appMain').classList.add('hidden')}render();if(decayNotice)toast(decayNotice)}
-function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+
+let zynvoraCloudSaveTimer;
+
+function save() {
+  // Always preserve the local save first.
+  localStorage.setItem(KEY, JSON.stringify(state));
+  render();
+
+  // Cloud saves require a signed-in Supabase user.
+  const db = window.zynvoraSupabase;
+  if (!db) return;
+
+  clearTimeout(zynvoraCloudSaveTimer);
+  zynvoraCloudSaveTimer = setTimeout(async () => {
+    try {
+      const { data: { user }, error: userError } = await db.auth.getUser();
+
+      if (userError || !user) return;
+
+      const { error } = await db
+        .from('player_saves')
+        .upsert({
+          user_id: user.id,
+          game_state: state,
+          updated_at: new Date().toISOString()
+        }, {
+          onConflict: 'user_id'
+        });
+
+      if (error) {
+        console.error('Zynvora cloud save failed:', error);
+      }
+    } catch (error) {
+      console.error('Zynvora cloud save failed:', error);
+    }
+  }, 1000);
+}
+
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2500)}
 
 
