@@ -92,17 +92,18 @@ function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2500)}
 
 
+
 async function sendCode() {
   const name = document.getElementById('signupName').value.trim();
-  const user = document.getElementById('signupUser').value.trim().toLowerCase();
+  const username = document.getElementById('signupUser').value.trim().toLowerCase();
   const email = document.getElementById('signupContact').value.trim().toLowerCase();
   const password = document.getElementById('signupPassword').value;
 
-  if (!name || !user || !email || !password) {
-    return toast('Please complete every field.');
+  if (!name || !username || !email || !password) {
+    return toast('Please complete all fields.');
   }
 
-  if (!/^[a-z0-9_]{3,20}$/.test(user)) {
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
     return toast('Username must be 3–20 letters, numbers, or underscores.');
   }
 
@@ -111,11 +112,8 @@ async function sendCode() {
   }
 
   if (!window.zynvoraSupabase) {
-    return toast('Supabase connection missing. Please refresh and try again.');
+    return toast('Supabase connection is missing. Refresh and try again.');
   }
-
-  const button = document.querySelector('#onboarding button[onclick="sendCode()"]');
-  if (button) button.disabled = true;
 
   try {
     const { data, error } = await window.zynvoraSupabase.auth.signUp({
@@ -124,7 +122,7 @@ async function sendCode() {
       options: {
         emailRedirectTo: 'https://anithechosenone.github.io/lifequest/',
         data: {
-          username: user,
+          username,
           display_name: name
         }
       }
@@ -133,49 +131,101 @@ async function sendCode() {
     if (error) throw error;
 
     if (!data.user) {
-      throw new Error('Supabase did not return an account. Please try again.');
+      throw new Error('Account creation did not complete. Please try again.');
     }
 
     if (!data.session) {
-      toast('Check your email and click the confirmation link. We will finish your profile after sign-in.');
-      return;
+      return toast('Account created! Check your email to confirm, then log in.');
     }
 
-    const friendCode = uniqueFriendCode();
-
-    const { error: profileError } = await window.zynvoraSupabase
-      .from('profiles')
-      .insert({
-        id: data.user.id,
-        username: user,
-        display_name: name,
-        friend_code: friendCode
-      });
-
-    if (profileError) throw profileError;
-
-    state.profile = {
-      name,
-      username: user,
-      contact: email,
-      friendCode,
-      verified: true,
-      avatar: '🛡️'
-    };
-
-    state.decay = { enabled: false, lastActiveAt: Date.now() };
-    document.getElementById('onboarding').classList.add('hidden');
-    document.getElementById('appMain').classList.remove('hidden');
-    save();
-
-    toast('Welcome to Zynvora! Your account is connected.');
+    await finishZynvoraLogin(data.user);
+    toast('Welcome to Zynvora, ' + name + '!');
   } catch (error) {
     console.error('Zynvora signup error:', error);
-    toast(error.message || 'Signup failed. Please try again.');
-  } finally {
-    if (button) button.disabled = false;
+    toast(error.message || 'Could not create your account.');
   }
 }
+
+async function finishZynvoraLogin(user) {
+  const db = window.zynvoraSupabase;
+
+  let { data: profile, error } = await db
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (error) throw error;
+
+  if (!profile) {
+    const metadata = user.user_metadata || {};
+    const username = String(metadata.username || '').trim().toLowerCase();
+    const name = String(metadata.display_name || username).trim();
+
+    if (!/^[a-z0-9_]{3,20}$/.test(username) || !name) {
+      throw new Error('Your profile needs setup. Please contact support.');
+    }
+
+    const { data: newProfile, error: insertError } = await db
+      .from('profiles')
+      .insert({
+        id: user.id,
+        username,
+        display_name: name,
+        friend_code: uniqueFriendCode()
+      })
+      .select()
+      .single();
+
+    if (insertError) throw insertError;
+    profile = newProfile;
+  }
+
+  state.profile = {
+    ...state.profile,
+    name: profile.display_name,
+    username: profile.username,
+    contact: user.email || '',
+    friendCode: profile.friend_code,
+    verified: true,
+    avatar: state.profile?.avatar || '🛡️'
+  };
+
+  state.decay = state.decay || {
+    enabled: false,
+    lastActiveAt: Date.now()
+  };
+
+  document.getElementById('onboarding').classList.add('hidden');
+  document.getElementById('appMain').classList.remove('hidden');
+
+  save();
+}
+
+async function loginZynvora() {
+  const email = document.getElementById('signupContact').value.trim().toLowerCase();
+  const password = document.getElementById('signupPassword').value;
+
+  if (!email || !password) {
+    return toast('Enter your email and password to log in.');
+  }
+
+  try {
+    const { data, error } = await window.zynvoraSupabase.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    await finishZynvoraLogin(data.user);
+    toast('Welcome back to Zynvora!');
+  } catch (error) {
+    console.error('Zynvora login error:', error);
+    toast(error.message || 'Login failed. Check your email and password.');
+  }
+}
+
 
 
 function finishSignup(){if(document.getElementById('signupCode').value.trim()!=='246810')return toast('That demo code is not correct.');let name=document.getElementById('signupName').value.trim(),username=document.getElementById('signupUser').value.trim().toLowerCase(),contact=document.getElementById('signupContact').value.trim();if(!name||!username||!contact)return toast('Please complete all fields.');state.profile={name,username,contact,friendCode:uniqueFriendCode(),verified:true,avatar:'🛡️'};state.decay={enabled:false,lastActiveAt:Date.now()};document.getElementById('onboarding').classList.add('hidden');document.getElementById('appMain').classList.remove('hidden');save();toast('Welcome to Zynvora!')}
