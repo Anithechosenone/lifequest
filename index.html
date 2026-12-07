@@ -183,9 +183,20 @@ async function sendCode() {
   }
 }
 
+
 async function finishZynvoraLogin(user) {
   const db = window.zynvoraSupabase;
 
+  if (!db || !user) {
+    throw new Error('Could not connect to your Zynvora account.');
+  }
+
+  // Cancel any pending save before switching to this player's data.
+  if (typeof zynvoraCloudSaveTimer !== 'undefined') {
+    clearTimeout(zynvoraCloudSaveTimer);
+  }
+
+  // Find this player's online profile.
   let { data: profile, error } = await db
     .from('profiles')
     .select('*')
@@ -194,6 +205,7 @@ async function finishZynvoraLogin(user) {
 
   if (error) throw error;
 
+  // Create a profile if this account does not have one yet.
   if (!profile) {
     const metadata = user.user_metadata || {};
     const username = String(metadata.username || '').trim().toLowerCase();
@@ -218,8 +230,29 @@ async function finishZynvoraLogin(user) {
     profile = newProfile;
   }
 
+  // Look for this player's cloud save before saving anything.
+  const { data: cloudSave, error: cloudError } = await db
+    .from('player_saves')
+    .select('game_state')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (cloudError) throw cloudError;
+
+  // If a cloud save exists, restore it into the existing state object.
+  if (cloudSave && cloudSave.game_state &&
+      typeof cloudSave.game_state === 'object' &&
+      !Array.isArray(cloudSave.game_state)) {
+    for (const key of Object.keys(state)) {
+      delete state[key];
+    }
+
+    Object.assign(state, cloudSave.game_state);
+  }
+
+  // Always use the authenticated account's real profile details.
   state.profile = {
-    ...state.profile,
+    ...(state.profile || {}),
     name: profile.display_name,
     username: profile.username,
     contact: user.email || '',
@@ -236,32 +269,10 @@ async function finishZynvoraLogin(user) {
   document.getElementById('onboarding').classList.add('hidden');
   document.getElementById('appMain').classList.remove('hidden');
 
+  // Save the restored state locally and sync it to this player's cloud row.
   save();
 }
 
-async function loginZynvora() {
-  const email = document.getElementById('signupContact').value.trim().toLowerCase();
-  const password = document.getElementById('signupPassword').value;
-
-  if (!email || !password) {
-    return toast('Enter your email and password to log in.');
-  }
-
-  try {
-    const { data, error } = await window.zynvoraSupabase.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (error) throw error;
-
-    await finishZynvoraLogin(data.user);
-    toast('Welcome back to Zynvora!');
-  } catch (error) {
-    console.error('Zynvora login error:', error);
-    toast(error.message || 'Login failed. Check your email and password.');
-  }
-}
 
 
 
