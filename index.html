@@ -87,7 +87,91 @@ function claimSeasonReward(n){if((state.season.points||0)<n||state.season.claime
 function load(){try{state=JSON.parse(localStorage.getItem(KEY))||starter()}catch(e){state=starter()}state.gold=Number.isFinite(state.gold)?state.gold:0;state.journal=state.journal||[];state.inventory=state.inventory||[];state.lastCampfireCheckin=state.lastCampfireCheckin||'';state.campfireStreak=state.campfireStreak||0;state.messages=state.messages||[];state.storeOrders=state.storeOrders||[];state.crafted=state.crafted||[];state.bounties=state.bounties||{};state.commendations=state.commendations||{};state.treasury=state.treasury||{gold:0,contributions:0,upgrades:[]};state.season=state.season||{points:0,claimed:[]};state.blocked=state.blocked||[];state.reports=state.reports||[];state.partyQuests=state.partyQuests||[];state.realm=state.realm||{heroClass:'Vanguard',skillPoints:0,skills:{},streak:0,lastDaily:'',dailyClaimed:'',unlocked:[]};state.realm.skills=state.realm.skills||{};state.realm.unlocked=state.realm.unlocked||[];state.realm.pinnedTrophies=state.realm.pinnedTrophies||[];state.banned=state.banned||[];state.decay=state.decay||{enabled:false,lastActiveAt:Date.now()};if(state.profile&&!state.profile.avatar)state.profile.avatar='🛡️';if(state.profile&&!state.decay.lastActiveAt)state.decay.lastActiveAt=Date.now();if(state.profile&&(!state.profile.friendCode||state.profile.friendCode.length>18||state.profile.friendCode.includes('{'))){state.profile.friendCode=uniqueFriendCode();localStorage.setItem(KEY,JSON.stringify(state))}let decayNotice='';if(state.profile){let now=Date.now(),last=state.decay.lastActiveAt||now,periods=state.decay.enabled?Math.floor((now-last)/(7*86400000)):0;if(periods>0){let before=state.xp;for(let i=0;i<periods;i++)state.xp=Math.max(0,Math.floor(state.xp*.9));state.level=Math.floor(state.xp/100)+1;decayNotice='Inactivity penalty applied: '+(before-state.xp)+' XP lost after '+(periods*7)+' days away.'}state.decay.lastActiveAt=now;localStorage.setItem(KEY,JSON.stringify(state))}if(!state.profile){document.getElementById('onboarding').classList.remove('hidden');document.getElementById('appMain').classList.add('hidden')}render();if(decayNotice)toast(decayNotice)}
 function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2500)}
-function sendCode(){let name=document.getElementById('signupName').value.trim(),user=document.getElementById('signupUser').value.trim().toLowerCase(),contact=document.getElementById('signupContact').value.trim();if(!name||!user||!contact)return toast('Add a display name, username, and email or phone.');if(!/^[a-z0-9_]{3,20}$/.test(user))return toast('Username: 3–20 letters, numbers, or underscores.');if(userTaken(user))return toast('That username is already taken on this device.');document.getElementById('verifySignup').classList.remove('hidden');toast('Demo code ready: 246810')}
+
+async function sendCode() {
+  const name = document.getElementById('signupName').value.trim();
+  const user = document.getElementById('signupUser').value.trim().toLowerCase();
+  const contact = document.getElementById('signupContact').value.trim();
+  const password = document.getElementById('signupPassword').value;
+
+  if (!name || !user || !contact || !password) {
+    return toast('Complete every field, brother!');
+  }
+
+  if (!/^[a-z0-9_]{3,20}$/.test(user)) {
+    return toast('Username must be 3–20 letters, numbers, or underscores.');
+  }
+
+  if (password.length < 8) {
+    return toast('Your password must be at least 8 characters.');
+  }
+
+  if (!window.zynvoraSupabase) {
+    return toast('Connection error: Supabase did not load. Refresh and try again.');
+  }
+
+  const button = document.querySelector('#onboarding button[onclick="sendCode()"]');
+  if (button) button.disabled = true;
+
+  try {
+    const { data, error } = await window.zynvoraSupabase.auth.signUp({
+      email: contact,
+      password: password,
+      options: {
+        data: {
+          username: user,
+          display_name: name
+        }
+      }
+    });
+
+    if (error) throw error;
+
+    if (!data.session || !data.user) {
+      toast('Account created! Email confirmation may be required. We need to finish the sign-in step next.');
+      return;
+    }
+
+    const friendCode = uniqueFriendCode();
+
+    const { error: profileError } = await window.zynvoraSupabase
+      .from('profiles')
+      .insert({
+        id: data.user.id,
+        username: user,
+        display_name: name,
+        friend_code: friendCode
+      });
+
+    if (profileError) {
+      throw profileError;
+    }
+
+    state.profile = {
+      name,
+      username: user,
+      contact,
+      friendCode,
+      verified: true,
+      avatar: '🛡️'
+    };
+
+    state.decay = { enabled: false, lastActiveAt: Date.now() };
+
+    document.getElementById('onboarding').classList.add('hidden');
+    document.getElementById('appMain').classList.remove('hidden');
+
+    save();
+    toast('Welcome to Zynvora! Your account is connected.');
+
+  } catch (error) {
+    console.error('Zynvora signup error:', error);
+    toast(error.message || 'Signup failed. Please try again.');
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 function finishSignup(){if(document.getElementById('signupCode').value.trim()!=='246810')return toast('That demo code is not correct.');let name=document.getElementById('signupName').value.trim(),username=document.getElementById('signupUser').value.trim().toLowerCase(),contact=document.getElementById('signupContact').value.trim();if(!name||!username||!contact)return toast('Please complete all fields.');state.profile={name,username,contact,friendCode:uniqueFriendCode(),verified:true,avatar:'🛡️'};state.decay={enabled:false,lastActiveAt:Date.now()};document.getElementById('onboarding').classList.add('hidden');document.getElementById('appMain').classList.remove('hidden');save();toast('Welcome to Zynvora!')}
 function userTaken(u){return (state.profile&&state.profile.username===u)||state.friends.some(f=>f.username===u)}
 function openTab(t){document.querySelectorAll('.tabpage').forEach(x=>x.classList.add('hidden'));let el=document.getElementById('tab-'+t);if(el)el.classList.remove('hidden');document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));if(t==='account'&&state.profile){editName.value=state.profile.name;editUser.value=state.profile.username;editContact.value=state.profile.contact||'';document.getElementById('decayEnabled').checked=!!state.decay.enabled;renderAvatarChoices();renderAdminConsole();renderDecayStatus()}render()}
