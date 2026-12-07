@@ -88,14 +88,15 @@ function load(){try{state=JSON.parse(localStorage.getItem(KEY))||starter()}catch
 function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2500)}
 
+
 async function sendCode() {
   const name = document.getElementById('signupName').value.trim();
   const user = document.getElementById('signupUser').value.trim().toLowerCase();
-  const contact = document.getElementById('signupContact').value.trim();
+  const email = document.getElementById('signupContact').value.trim().toLowerCase();
   const password = document.getElementById('signupPassword').value;
 
-  if (!name || !user || !contact || !password) {
-    return toast('Complete every field, brother!');
+  if (!name || !user || !email || !password) {
+    return toast('Please complete every field.');
   }
 
   if (!/^[a-z0-9_]{3,20}$/.test(user)) {
@@ -103,11 +104,11 @@ async function sendCode() {
   }
 
   if (password.length < 8) {
-    return toast('Your password must be at least 8 characters.');
+    return toast('Password must be at least 8 characters.');
   }
 
   if (!window.zynvoraSupabase) {
-    return toast('Connection error: Supabase did not load. Refresh and try again.');
+    return toast('Supabase connection missing. Please refresh and try again.');
   }
 
   const button = document.querySelector('#onboarding button[onclick="sendCode()"]');
@@ -115,9 +116,10 @@ async function sendCode() {
 
   try {
     const { data, error } = await window.zynvoraSupabase.auth.signUp({
-      email: contact,
-      password: password,
+      email,
+      password,
       options: {
+        emailRedirectTo: 'https://anithechosenone.github.io/lifequest/',
         data: {
           username: user,
           display_name: name
@@ -127,8 +129,12 @@ async function sendCode() {
 
     if (error) throw error;
 
-    if (!data.session || !data.user) {
-      toast('Account created! Email confirmation may be required. We need to finish the sign-in step next.');
+    if (!data.user) {
+      throw new Error('Supabase did not return an account. Please try again.');
+    }
+
+    if (!data.session) {
+      toast('Check your email and click the confirmation link. We will finish your profile after sign-in.');
       return;
     }
 
@@ -143,27 +149,23 @@ async function sendCode() {
         friend_code: friendCode
       });
 
-    if (profileError) {
-      throw profileError;
-    }
+    if (profileError) throw profileError;
 
     state.profile = {
       name,
       username: user,
-      contact,
+      contact: email,
       friendCode,
       verified: true,
       avatar: '🛡️'
     };
 
     state.decay = { enabled: false, lastActiveAt: Date.now() };
-
     document.getElementById('onboarding').classList.add('hidden');
     document.getElementById('appMain').classList.remove('hidden');
-
     save();
-    toast('Welcome to Zynvora! Your account is connected.');
 
+    toast('Welcome to Zynvora! Your account is connected.');
   } catch (error) {
     console.error('Zynvora signup error:', error);
     toast(error.message || 'Signup failed. Please try again.');
@@ -171,6 +173,7 @@ async function sendCode() {
     if (button) button.disabled = false;
   }
 }
+
 
 function finishSignup(){if(document.getElementById('signupCode').value.trim()!=='246810')return toast('That demo code is not correct.');let name=document.getElementById('signupName').value.trim(),username=document.getElementById('signupUser').value.trim().toLowerCase(),contact=document.getElementById('signupContact').value.trim();if(!name||!username||!contact)return toast('Please complete all fields.');state.profile={name,username,contact,friendCode:uniqueFriendCode(),verified:true,avatar:'🛡️'};state.decay={enabled:false,lastActiveAt:Date.now()};document.getElementById('onboarding').classList.add('hidden');document.getElementById('appMain').classList.remove('hidden');save();toast('Welcome to Zynvora!')}
 function userTaken(u){return (state.profile&&state.profile.username===u)||state.friends.some(f=>f.username===u)}
