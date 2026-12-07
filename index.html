@@ -14,7 +14,42 @@ button{border:1px solid #5f53d5;border-radius:12px;background:linear-gradient(13
 
 </style></head><body><div class="wrap">
 <header class="top"><div class="brand"><div class="crest">z</div><div><h1>Zynvora</h1><div class="sub">MAKE ROOM FOR YOUR NEXT CHAPTER.</div></div></div><div class="profilepill"><div class="avatar" id="avatar">A</div><div><b id="topName">Adventurer</b><div class="sub" id="topHandle">@adventurer</div></div><button class="secondary" onclick="openTab('account')">Account</button></div></header>
-<section id="onboarding" class="panel hidden"><h2>Welcome to Zynvora</h2><p class="muted">A quick account setup. Display names can repeat; usernames are unique in this prototype.</p><div class="formrow"><div class="field"><label>Display name</label><input id="signupName" maxlength="28" placeholder="e.g. ShadowFox"></div><div class="field"><label>Unique username</label><input id="signupUser" maxlength="20" placeholder="e.g. shadowfox_7"></div></div><div class="field"><label>Email or phone number</label><input id="signupContact" placeholder="you@example.com or phone number"></div><button onclick="sendCode()">Send verification code</button><div id="verifySignup" class="verifybox hidden"><p class="small muted">Prototype mode: no real message is sent. Use this demo code:</p><div class="code">246810</div><div class="inline" style="margin-top:10px"><input id="signupCode" inputmode="numeric" placeholder="6-digit code"><button onclick="finishSignup()">Verify & enter</button></div></div><p class="small muted" style="margin-top:12px">Real email/SMS verification will require a secure authentication service when we add online accounts.</p></section>
+
+<section id="onboarding" class="panel hidden">
+  <h2>Welcome to Zynvora</h2>
+  <p class="muted">Create your account and join your friends.</p>
+
+  <div class="formrow">
+    <div class="field">
+      <label>Display name</label>
+      <input id="signupName" maxlength="28" placeholder="e.g. ShadowFox">
+    </div>
+    <div class="field">
+      <label>Unique username</label>
+      <input id="signupUser" maxlength="20" placeholder="e.g. shadowfox_7">
+    </div>
+  </div>
+
+  <div class="field">
+    <label>Email address</label>
+    <input id="signupContact" type="email" placeholder="you@example.com" autocomplete="email">
+  </div>
+
+  <div class="field">
+    <label>Password</label>
+    <input id="signupPassword" type="password" minlength="8" placeholder="At least 8 characters" autocomplete="new-password">
+  </div>
+
+  <button onclick="sendCode()">Create account</button>
+
+  <div id="verifySignup" class="verifybox hidden">
+    <p class="small muted">Account setup</p>
+    <div class="inline" style="margin-top:10px">
+      <button onclick="finishSignup()">Continue to Zynvora</button>
+    </div>
+  </div>
+</section>
+
 <div id="appMain">
 <section class="panel hero"><div><div class="tag">YOUR PERSONAL SPACE</div><h2 style="margin:8px 0 2px" id="welcome">Welcome back</h2><div class="muted" id="guildStatus">Your next chapter starts with one small step.</div><div class="bar"><span id="xpBar"></span></div><div class="sub"><span id="xpText">0 / 100 XP</span> to next level</div></div><div style="text-align:center"><div class="level" id="levelNum">1</div><div class="sub">LEVEL</div><div style="font-size:25px;margin-top:8px">✦ <span id="totalXP">0</span></div><div class="sub">TOTAL XP</div></div></section>
 <div class="stats" id="stats"><div class="stat"><b id="statStrength">0</b><small>Strength</small></div><div class="stat"><b id="statDiscipline">0</b><small>Discipline</small></div><div class="stat"><b id="statKnowledge">0</b><small>Knowledge</small></div><div class="stat"><b id="statCreativity">0</b><small>Creativity</small></div></div>
