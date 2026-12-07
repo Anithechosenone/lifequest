@@ -150,4 +150,17 @@ function moderateReport(id,action){let r=state.reports.find(x=>x.id===id);if(!r)
 function unbanProfile(id){state.banned=state.banned.filter(x=>x.id!==id);save();renderAdminConsole();toast('Local demo ban removed.')}
 function copyGuildCode(c){if(navigator.clipboard)navigator.clipboard.writeText(c).then(()=>toast('Guild code copied!')).catch(()=>toast('Guild code: '+c));else toast('Guild code: '+c)}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 load();
-</script></body></html>
+</script>
+
+<!-- Zynvora: Supabase connection -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const ZYNVORA_SUPABASE_URL = "https://cbofgvnausjsgczslmiw.supabase.co";
+  const ZYNVORA_SUPABASE_KEY = "sb_publishable_c4I--LOgAIJWPxCGDpfzkA_CP35h1a-";
+
+  window.zynvoraSupabase = window.supabase.createClient(
+    ZYNVORA_SUPABASE_URL,
+    ZYNVORA_SUPABASE_KEY
+  );
+</script>
+</body></html>
